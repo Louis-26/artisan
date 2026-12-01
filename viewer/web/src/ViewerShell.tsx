@@ -468,24 +468,41 @@ export default function ViewerShell(): JSX.Element {
               <p className="p-3 text-xs">No generated results yet.</p>
             ) : null}
             {records.data?.map((item) => (
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 key={item.record_id}
                 onClick={() => selectRecord(item.record_id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    selectRecord(item.record_id);
+                  }
+                }}
                 aria-current={selectedId === item.record_id}
-                className={`block w-full border-b border-[var(--border-subtle)] p-3 text-left text-xs ${selectedId === item.record_id ? "bg-[var(--surface-2)]" : ""}`}
+                className={`block w-full cursor-pointer select-text border-b border-[var(--border-subtle)] p-3 text-left text-xs ${selectedId === item.record_id ? "bg-[var(--surface-2)]" : ""}`}
               >
                 <span className="block font-medium">{item.title}</span>
-                <span className="mt-1 block truncate text-[10px] text-[var(--text-tertiary)]">
-                  {item.run_id ?? item.record_id}
+                <span className="mt-1 block break-all text-[10px] text-[var(--text-tertiary)]">
+                  runner id: {item.run_id ?? item.record_id}
                 </span>
+                {item.dataset ? (
+                  <span className="mt-0.5 block truncate text-[10px] text-[var(--text-secondary)]">
+                    dataset: {item.dataset}
+                  </span>
+                ) : null}
+                {item.subset ? (
+                  <span className="mt-0.5 block truncate text-[10px] text-[var(--text-secondary)]">
+                    subset: {item.subset}
+                  </span>
+                ) : null}
                 <span className="mt-1 block text-[10px]">
                   {item.rating == null ? "Unrated" : `${item.rating} / 5`} ·{" "}
                   {item.total_cost_usd == null
                     ? "Cost unavailable"
                     : `$${item.total_cost_usd.toFixed(3)}`}
                 </span>
-              </button>
+              </div>
             ))}
           </div>
           <div className="flex justify-between p-2">
@@ -561,7 +578,7 @@ export default function ViewerShell(): JSX.Element {
             {tab === "inspect" ? (
               <div className="space-y-4">
                 <p className="whitespace-pre-wrap text-xs">
-                  {record?.prompt_preview ?? "Select a result to inspect."}
+                  {record?.prompt ?? record?.prompt_preview ?? "Select a result to inspect."}
                 </p>
                 {record?.run_id ? (
                   <a

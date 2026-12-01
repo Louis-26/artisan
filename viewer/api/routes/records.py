@@ -31,7 +31,7 @@ async def records(
             summary = store.records._record_summary(record_dir.name)
             if summary is None:
                 continue
-            searchable = f"{summary.title} {summary.prompt_preview} {summary.run_id or ''} {summary.record_id}".casefold()
+            searchable = f"{summary.title} {summary.prompt_preview} {summary.dataset or ''} {summary.subset or ''} {summary.run_id or ''} {summary.record_id}".casefold()
             if all(term in searchable for term in query):
                 summaries.append(summary)
         summaries.sort(
@@ -53,4 +53,12 @@ async def record_summary(record_id: str, store: ViewerStoreDep) -> RecordSummary
     summary = await asyncio.to_thread(store.records._record_summary, record_id)
     if summary is None:
         raise HTTPException(status_code=404, detail=f"Record not found: {record_id}")
+    if summary.active_revision_id:
+        prompt_path = (
+            store.repo.layout.record_revisions_dir(record_id)
+            / summary.active_revision_id
+            / "prompt.txt"
+        )
+        if prompt_path.is_file():
+            summary.prompt = prompt_path.read_text(encoding="utf-8").strip()
     return summary

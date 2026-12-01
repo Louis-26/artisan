@@ -14,6 +14,7 @@ export type RecordSummary = {
   record_id: string;
   title: string;
   prompt_preview: string;
+  prompt?: string | null;
   rating: number | null;
   secondary_rating: number | null;
   effective_rating: number | null;
@@ -37,6 +38,8 @@ export type RecordSummary = {
   total_active_seconds: number | null;
   elapsed_seconds: number | null;
   category_slug: string | null;
+  dataset: string | null;
+  subset: string | null;
   run_id: string | null;
   run_status: string | null;
   run_message: string | null;

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import time
+from pathlib import Path
 from typing import Any
 
 from storage.revisions import (
@@ -51,6 +54,40 @@ def _pipeline_agent_fields(
             elapsed_seconds = _coerce_float(total.get("elapsed_seconds"))
 
     return run_kind, agents, total_active_seconds, elapsed_seconds
+
+
+_OUTPUT_INDEX_CACHE: tuple[float, dict[str, tuple[str, str]], dict[str, tuple[str, str]]] | None = None
+
+
+def _output_dataset_maps() -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
+    """Map run_id and record_id to (dataset, subset) from outputs/*/*/*/.run.json."""
+    global _OUTPUT_INDEX_CACHE
+    now = time.monotonic()
+    if _OUTPUT_INDEX_CACHE is not None and (now - _OUTPUT_INDEX_CACHE[0]) < 30.0:
+        return _OUTPUT_INDEX_CACHE[1], _OUTPUT_INDEX_CACHE[2]
+
+    by_run: dict[str, tuple[str, str]] = {}
+    by_rec: dict[str, tuple[str, str]] = {}
+    outputs_root = Path(__file__).resolve().parents[2] / "outputs"
+    if outputs_root.is_dir():
+        for run_file in outputs_root.glob("*/*/*/.run.json"):
+            try:
+                rel_parts = run_file.relative_to(outputs_root).parts
+                if len(rel_parts) < 4:
+                    continue
+                dataset, subset = rel_parts[0], rel_parts[2]
+                data = json.loads(run_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError, json.JSONDecodeError):
+                continue
+            run_id = data.get("run_id")
+            if isinstance(run_id, str) and run_id:
+                by_run[run_id] = (dataset, subset)
+            rec_id = data.get("record_id")
+            if isinstance(rec_id, str) and rec_id:
+                by_rec[rec_id] = (dataset, subset)
+
+    _OUTPUT_INDEX_CACHE = (now, by_run, by_rec)
+    return by_run, by_rec
 
 
 class ViewerRecordsStore(ViewerStoreComponent):
@@ -123,6 +160,12 @@ class ViewerRecordsStore(ViewerStoreComponent):
         )
 
         run_id = _coerce_string(source.get("run_id")) if isinstance(source, dict) else None
+        by_run, by_rec = _output_dataset_maps()
+        dataset, subset = (
+            by_run.get(run_id)
+            if run_id and run_id in by_run
+            else by_rec.get(record_id, (None, None))
+        )
         primary_rating = _coerce_rating(record.get("rating"))
         secondary_rating = _coerce_rating(record.get("secondary_rating"))
         summary = RecordSummaryResponse(
@@ -154,6 +197,8 @@ class ViewerRecordsStore(ViewerStoreComponent):
             total_active_seconds=total_active_seconds,
             elapsed_seconds=elapsed_seconds,
             category_slug=record.get("category_slug"),
+            dataset=dataset,
+            subset=subset,
             run_id=run_id,
             run_status=run_status,
             run_message=run_message,

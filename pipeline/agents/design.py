@@ -499,7 +499,9 @@ class DesignAgent:
         imgs = [p for p in (image_paths or []) if Path(p).exists()]
 
         status, mode = "skipped", "none"
-        if self._replaying():
+        if os.environ.get("ARTISAN_SKIP_DESIGN_BOARD", "").strip() in ("1", "true", "yes"):
+            detail = {"summary": "design board image generation skipped by user configuration"}
+        elif self._replaying():
             if png.exists() and png.stat().st_size > 2000:
                 status, mode = "available", "replay (reused artifact)"
             detail = {"summary": f"replay: image request skipped ({mode})"}

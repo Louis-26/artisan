@@ -21,19 +21,53 @@ hf download mastercai/Artisan-Benchmark \
     --local-dir ./benchmark/data
 ```
 
+## step 3: Prerequisites check
+### API key check
+```bash
+# test OPENAI API key
+cd $(git rev-parse --show-toplevel)
+bash scripts/check_OPENAI_API.sh
 
-## step 3: Generate the baseline results
-Firstly, make sure the directory of `cache_dir` and `blender` under `.artisan/config.toml` is consistent with the environmental setting
+# test ANTHROPIC API key
+bash scripts/check_ANTHROPIC_API.sh
+```
+
+### Directory alignment check
+Make sure the directory of `cache_dir` and `blender` under `.artisan/config.toml` is consistent with the environmental setting
+
+## step 4: Generate the baseline results
+Open a tmux session to ensure steady execution.
 ```bash
 cd $(git rev-parse --show-toplevel)
 tmux new -s artisan_experiment
+conda activate artisan
 ```
+
+Tunable hyperparameters(default parameters from [config.toml](../.artisan/config.toml)):
+- `DATASET`: ArtVIP, LightWheel, Stability, ABO-Mass
+- `MODEL_NAME`: gpt-6-astra, gpt-6.1-sol, claude-opus-5, ...(any model from Anthropic/OpenAI supported by the Artisan framework)
+- `THINKING_LEVEL`: low, medium, high
+- `--case/--all`: specify the case number to run, or run all cases with `--all`
+- `ARTISAN_SKIP_DESIGN_BOARD=1`: skip the design board generation(dependent on availability of OpenAI API key)
 
 ### single cpu
 
 ```bash
+# Generation command template
+.artisan/venv/bin/python benchmark/run.py \ 
+    --dataset <DATASET> \
+    --all --model <MODEL_NAME> \
+    --thinking <THINKING_LEVEL>
+```
+
+
+```bash
 # run all cases with default model gpt-6-astra as and thinking level high
-.artisan/venv/bin/python benchmark/run.py --dataset ArtVIP --all --model <MODEL_NAME> --thinking <THINKING_LEVEL>
+.artisan/venv/bin/python benchmark/run.py \
+    --dataset <DATASET> \
+    --all \
+    --model <MODEL_NAME> \
+    --thinking <THINKING_LEVEL>
 
 # ArtVIP
 .artisan/venv/bin/python benchmark/run.py --dataset ArtVIP --all
@@ -71,57 +105,51 @@ tmux new -s artisan_experiment
 
 
 ### multiple cpu parallelization
+- scripts: [multi_cpu_generation.sh](../scripts/multi_cpu_generation.sh) 
+
+parameters:
+- `workers`: number of workers to run in parallel
+- `--claude`: use claude model, otherwise use openai model
+- `--skip-design-board`: skip the design board generation(dependent on availability of OpenAI API key)
+- `--dataset`: specify the dataset to run, can be multiple datasets
+- `--logs-dir`: specify the logs directory
+
 ```bash
 cd $(git rev-parse --show-toplevel)
-
-# ---- Settings ----
-S=artisan_all                             # tmux session name
-WORKERS=6                                 # number of parallel workers
-CLAUDE="--provider anthropic --model claude-opus-5-5 --thinking high"
-# One line per dataset, run in this order: "<dataset> <generation args>"
-JOBS=(
-  "ArtVIP     $CLAUDE"
-  "Stability  $CLAUDE"
-  "ABO-Mass   $CLAUDE"
-  "LightWheel $CLAUDE"
-)
-
-# ---- Build the worker and progress commands (dry runs, no API calls) ----
-RUN=""; PROGRESS=""
-for job in "${JOBS[@]}"; do
-  read -r d args <<< "$job"
-  out=$(.artisan/venv/bin/python benchmark/run.py --dataset $d $args --all --dry-run \
-        | python3 -c 'import json,sys; print(json.load(sys.stdin)["outputs"])')
-  RUN+="ARTISAN_RENDER_DEVICE=cpu .artisan/venv/bin/python benchmark/run.py --dataset $d $args --all; "
-  PROGRESS+="echo $d; bash benchmark/progress.sh $out benchmark/data/$d; "
-done
-
-# ---- Launch the workers, plus a progress window ----
-# Each worker walks through the datasets in order. Workers share each dataset's queue through
-# the per-case lock, and a worker moves on to the next dataset once no unclaimed case is left.
-# Rendering stays on the CPU (render_device = "cpu" in .artisan/config.toml).
-mkdir -p logs
-tmux new-session -d -s $S -n progress
-for i in $(seq $WORKERS); do
-  tmux new-window -t $S -n w$i "{ $RUN } 2>&1 | tee -a logs/gen_${S}_w$i.log; exec bash"
-  sleep 10   # stagger start-up so workers do not race for the same first case
-done
-tmux send-keys -t $S:progress "while :; do clear; $PROGRESS sleep 60; done" Enter
-tmux attach -t $S
-
+bash scripts/multi_cpu_generation.sh \
+    --workers 16 \
+    --claude \
+    --skip-design-board \
+    --dataset Stability ABO-Mass \
+    --logs-dir logs  
 ```
-
-
 
 check the current progress
 ```bash
 bash benchmark/progress.sh <OUTPUTS_DIR> <DATASET_DIR>
 # by default, <OUTPUTS_DIR> is outputs/<DATASET>/<METHOD>, and <DATASET_DIR> is benchmark/data/<DATASET>
 # example
-bash benchmark/progress.sh outputs/ArtVIP/Artisan_GPT-6.1-Sol benchmark/data/ArtVIP
+bash benchmark/progress.sh \ 
+    outputs/ArtVIP/Artisan_GPT-6.1-Sol \
+    benchmark/data/ArtVIP
 ```
 
-## step 4: Evaluate the results
+clear the logs if needed
+```bash
+cd $(git rev-parse --show-toplevel)
+rm -rf logs/*
+```
+
+## step 5: Evaluate the results
+evaluation command template
+```bash
+.artisan/venv/bin/python benchmark/Evaluation/<CRITERION>/evaluate.py \
+    --dataset <DATASET> \
+    --method <MODEL_NAME>
+```
+
+
+Examples
 ```bash
 cd $(git rev-parse --show-toplevel)
 # evaluate on fidelity
@@ -144,3 +172,13 @@ cd $(git rev-parse --show-toplevel)
     --method Artisan_Claude-Opus-5-5
 
 ```
+
+## step 6: Visualize the results
+```bash
+cd $(git rev-parse --show-toplevel)
+./run.sh viewer
+
+```
+
+## step 7: interact with the assets in Mujoco
+Download the asset directory

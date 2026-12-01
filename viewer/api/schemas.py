@@ -26,6 +26,7 @@ class RecordSummaryResponse(BaseModel):
     record_id: str
     title: str
     prompt_preview: str
+    prompt: str | None = None
     rating: int | None = None
     secondary_rating: int | None = None
     effective_rating: float | None = None
@@ -49,6 +50,8 @@ class RecordSummaryResponse(BaseModel):
     total_active_seconds: float | None = None
     elapsed_seconds: float | None = None
     category_slug: str | None = None
+    dataset: str | None = None
+    subset: str | None = None
     run_id: str | None = None
     run_status: str | None = None
     run_message: str | None = None
