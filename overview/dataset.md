@@ -39,7 +39,7 @@ ls -1 benchmark/data/Stability | wc -l
 ## ABO-Mass
 - Input: short text prompt, mass, and one reference image
 - Case number: 50
-- Description: objects with different mass and shape explicitly specified, taken from Amazon-Berkeley Objects (ABO) dataset
+- Description: objects with different shape explicitly specified, taken from Amazon-Berkeley Objects (ABO) dataset
 - Purpose: target 3D objects with different mass and shape, and test whether **mass**, an important physical property, is correctly reflected in the generated 3D objects  
 ```bash
 cd $(git rev-parse --show-toplevel)

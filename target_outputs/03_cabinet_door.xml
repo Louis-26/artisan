@@ -1,0 +1,126 @@
+<mujoco model="cabinet_door_rotary_lock">
+  <!--
+    3. Part lock controlled by a knob switch: quarter-turn rotary cam lock on a cabinet door.
+
+    LOCKED: the orange cam is horizontal and sits behind the lip of the grey keeper on the
+            cabinet's right stile, so the door cannot be pulled open.
+    TURN:   turn the cam a quarter turn up (cam_turn = 1.57). It leaves the keeper.
+    OPEN:   pull the door open by its steel handle.
+    RESET:  close the door first, then turn the cam back down. Turning it down while the door
+            is open works like a deadbolt: the door can no longer close.
+
+    The cam and its hub are one rigid part on the door. There is no spring: the cam stays
+    wherever it is turned (joint friction, gravity compensated). There is no script either:
+    only the cam and the keeper lip can touch (contype/conaffinity 2).
+
+    Mouse: double-click a part, then Ctrl + right-drag.
+      - Turn the cam by grabbing its outer (right) end and dragging it up.
+      - Open the door by grabbing the steel handle and dragging toward you.
+    Controls panel (torques, default 0): turn_cam (N*m; 0.2 turns it up, -0.2 turns it back),
+    swing_door (N*m; + opens, e.g. 2; - closes).
+  -->
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.001" integrator="implicitfast"/>
+
+  <visual>
+    <headlight ambient="0.42 0.42 0.42" diffuse="0.5 0.5 0.5" specular="0.08 0.08 0.08"/>
+    <global offwidth="1280" offheight="960" azimuth="115" elevation="-16"/>
+    <map stiffness="1500" stiffnessrot="3000"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <statistic center="0.05 0.1 0.32" extent="1.0"/>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.97 0.96 0.93" rgb2="0.92 0.91 0.87" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.95 0.94 0.90" rgb2="0.92 0.91 0.87" width="512" height="512"/>
+    <material name="floor" texture="grid" texrepeat="12 12" reflectance="0.02"/>
+    <material name="teal" rgba="0.07 0.40 0.36 1"/>
+    <material name="teal_dark" rgba="0.04 0.29 0.27 1"/>
+    <material name="teal_light" rgba="0.36 0.62 0.55 1"/>
+    <material name="slate" rgba="0.17 0.22 0.25 1"/>
+    <material name="steel" rgba="0.66 0.70 0.69 1"/>
+    <material name="orange" rgba="0.93 0.42 0.24 1"/>
+    <material name="white" rgba="0.97 0.97 0.95 1"/>
+    <material name="beige" rgba="0.86 0.79 0.64 1"/>
+    <material name="book_teal" rgba="0.45 0.68 0.62 1"/>
+  </asset>
+
+  <default>
+    <joint solreflimit="0.002 1"/>
+    <geom contype="0" conaffinity="0" friction="0.3 0.005 0.0001" solref="0.004 1" solimp="0.95 0.99 0.001"/>
+    <default class="latch">
+      <geom contype="2" conaffinity="2" friction="0.2 0.005 0.0001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="key" pos="-1.2 -1.6 2.2" dir="0.45 0.6 -0.65" diffuse="0.55 0.55 0.55" castshadow="true"/>
+    <light name="fill" pos="1.6 -0.8 1.4" dir="-0.7 0.35 -0.55" diffuse="0.2 0.2 0.2" castshadow="false"/>
+    <geom name="floor" type="plane" size="3 3 0.05" material="floor"/>
+
+    <!-- Fixed cabinet (visual only, except the keeper lip). Front opening faces -y. -->
+    <body name="cabinet">
+      <geom name="foot_1" type="box" size="0.025 0.025 0.015" pos="-0.24 0.03 0.015" material="slate"/>
+      <geom name="foot_2" type="box" size="0.025 0.025 0.015" pos="0.24 0.03 0.015" material="slate"/>
+      <geom name="foot_3" type="box" size="0.025 0.025 0.015" pos="-0.24 0.32 0.015" material="slate"/>
+      <geom name="foot_4" type="box" size="0.025 0.025 0.015" pos="0.24 0.32 0.015" material="slate"/>
+      <geom name="bottom" type="box" size="0.28 0.18 0.012" pos="0 0.18 0.042" material="teal_dark"/>
+      <geom name="top" type="box" size="0.29 0.19 0.014" pos="0 0.175 0.622" material="teal"/>
+      <geom name="side_left" type="box" size="0.012 0.18 0.29" pos="-0.268 0.18 0.33" material="teal"/>
+      <geom name="side_right" type="box" size="0.012 0.18 0.29" pos="0.268 0.18 0.33" material="teal_dark"/>
+      <geom name="back" type="box" size="0.28 0.012 0.29" pos="0 0.348 0.33" material="teal_dark"/>
+      <geom name="stile_left" type="box" size="0.015 0.006 0.29" pos="-0.265 -0.006 0.33" material="teal"/>
+      <geom name="stile_right" type="box" size="0.015 0.006 0.29" pos="0.265 -0.006 0.33" material="teal_light"/>
+      <geom name="interior" type="box" size="0.255 0.004 0.27" pos="0 0.33 0.33" material="teal_dark"/>
+      <geom name="shelf" type="box" size="0.255 0.16 0.007" pos="0 0.18 0.31" material="teal_light"/>
+      <geom name="book_1" type="box" size="0.018 0.07 0.075" pos="-0.12 0.22 0.392" material="beige"/>
+      <geom name="book_2" type="box" size="0.016 0.07 0.068" pos="-0.08 0.22 0.385" material="book_teal"/>
+      <geom name="book_3" type="box" size="0.017 0.07 0.065" pos="-0.042 0.22 0.382" material="teal_light"/>
+
+      <!-- Keeper: U-bracket on the right stile. Only its front lip collides with the cam. -->
+      <geom name="keeper_back" type="box" size="0.02 0.002 0.026" pos="0.255 -0.014 0.32" material="steel"/>
+      <geom name="keeper_top" type="box" size="0.02 0.017 0.003" pos="0.255 -0.029 0.343" material="steel"/>
+      <geom name="keeper_bottom" type="box" size="0.02 0.017 0.003" pos="0.255 -0.029 0.297" material="steel"/>
+      <geom name="keeper_lip" class="latch" type="box" size="0.02 0.003 0.026" pos="0.255 -0.043 0.32" material="steel"/>
+    </body>
+
+    <!-- Door: hinged on the left edge; positive angle swings it open toward the viewer. -->
+    <body name="door" pos="-0.25 -0.015 0">
+      <joint name="door_hinge" type="hinge" axis="0 0 -1" pos="0 0 0" range="0 1.9" damping="0.3" frictionloss="0.1"/>
+      <inertial pos="0.25 0 0.325" mass="3" diaginertia="0.073 0.1354 0.0626"/>
+      <geom name="door_panel" type="box" size="0.248 0.010 0.27" pos="0.25 0 0.325" material="teal"/>
+      <geom name="door_inset" type="box" size="0.22 0.002 0.24" pos="0.25 -0.011 0.325" material="teal_dark"/>
+      <geom name="door_inset_face" type="box" size="0.212 0.002 0.232" pos="0.25 -0.012 0.325" material="teal"/>
+      <geom name="vent_1" type="box" size="0.06 0.002 0.003" pos="0.13 -0.0145 0.53" material="teal_dark"/>
+      <geom name="vent_2" type="box" size="0.06 0.002 0.003" pos="0.13 -0.0145 0.515" material="teal_dark"/>
+      <geom name="vent_3" type="box" size="0.06 0.002 0.003" pos="0.13 -0.0145 0.50" material="teal_dark"/>
+      <geom name="hinge_upper" type="box" size="0.008 0.012 0.03" pos="-0.004 -0.004 0.50" material="steel"/>
+      <geom name="hinge_lower" type="box" size="0.008 0.012 0.03" pos="-0.004 -0.004 0.15" material="steel"/>
+      <geom name="handle_bar" type="capsule" fromto="0.39 -0.034 0.27  0.39 -0.034 0.37" size="0.008" material="steel"/>
+      <geom name="handle_post_1" type="box" size="0.006 0.007 0.006" pos="0.39 -0.020 0.28" material="steel"/>
+      <geom name="handle_post_2" type="box" size="0.006 0.007 0.006" pos="0.39 -0.020 0.36" material="steel"/>
+
+      <!-- Cam lock: hub + orange cam, one rigid part turning about the door's normal. -->
+      <body name="cam" pos="0.45 0 0.32" gravcomp="1">
+        <joint name="cam_turn" type="hinge" axis="0 -1 0" pos="0 0 0" range="0 1.5708" damping="0.01" frictionloss="0.02" armature="0.0005"/>
+        <inertial pos="0.02 -0.02 0" mass="0.1" diaginertia="5e-5 5e-5 5e-5"/>
+        <geom name="cam_hub" type="cylinder" fromto="0 -0.010 0  0 -0.024 0" size="0.016" material="slate"/>
+        <geom name="cam_disc" type="cylinder" fromto="0 -0.024 0  0 -0.028 0" size="0.012" material="orange"/>
+        <geom name="cam_dot" type="cylinder" fromto="0 -0.028 0  0 -0.029 0" size="0.004" material="white"/>
+        <geom name="cam_bar" class="latch" type="box" size="0.0325 0.004 0.008" pos="0.0325 -0.017 0" material="orange"/>
+        <geom name="cam_tip" type="cylinder" fromto="0.065 -0.021 0  0.065 -0.013 0" size="0.008" material="orange"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="turn_cam" joint="cam_turn" ctrlrange="-0.3 0.3"/>
+    <motor name="swing_door" joint="door_hinge" ctrlrange="-3 3"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="cam_angle" joint="cam_turn"/>
+    <jointpos name="door_angle" joint="door_hinge"/>
+  </sensor>
+</mujoco>

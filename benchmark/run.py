@@ -45,7 +45,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         allow_abbrev=False,
     )
     parser.add_argument(
-        "--dataset", choices=("ArtVIP", "LightWheel", "Stability", "ABO-Mass"), required=True
+        "--dataset",
+        choices=("ArtVIP", "LightWheel", "Stability", "ABO-Mass", "Function_Added", "robotic_added"),
+        required=True,
     )
     selected = parser.add_mutually_exclusive_group(required=True)
     selected.add_argument("--case", nargs="+", type=directory_name)
@@ -117,14 +119,17 @@ def inputs(folder: Path, image_mode: str) -> dict[str, Any]:
     prompt = folder if folder.suffix == ".txt" else folder / "prompt.txt"
     if not prompt.is_file() or not prompt.read_text().strip():
         raise ValueError(f"Missing or empty prompt: {prompt}")
-    filenames = {
-        "both": ("close.png", "open.png"),
-        "close": ("close.png",),
-        "open": ("open.png",),
-        "reference": ("image.png",),
-        "none": (),
-    }
-    images = [folder / name for name in filenames[image_mode]]
+    if image_mode == "reference":
+        ref_candidates = [folder / name for name in ("image.png", "image.jpg", "image.jpeg", "image.webp")]
+        images = [next((p for p in ref_candidates if p.is_file()), ref_candidates[0])]
+    else:
+        filenames = {
+            "both": ("close.png", "open.png"),
+            "close": ("close.png",),
+            "open": ("open.png",),
+            "none": (),
+        }
+        images = [folder / name for name in filenames[image_mode]]
     for path in images:
         if not path.is_file():
             raise FileNotFoundError(path)
@@ -320,9 +325,11 @@ def main(argv: list[str] | None = None) -> int:
     if not dataset_root.is_dir():
         raise FileNotFoundError(dataset_root)
     cases = dataset_cases(args.data_root, args.dataset) if args.all else args.case
-    args.images = args.images or {"Stability": "none", "ABO-Mass": "reference"}.get(
-        args.dataset, "open"
-    )
+    args.images = args.images or {
+        "Stability": "none",
+        "ABO-Mass": "reference",
+        "Function_Added": "reference",
+    }.get(args.dataset, "open")
     if args.dataset == "Stability" and args.images != "none":
         raise ValueError("Stability inputs are text-only; --images must be none")
     if args.dataset == "ABO-Mass" and args.images not in {"reference", "none"}:

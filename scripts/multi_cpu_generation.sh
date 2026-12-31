@@ -6,11 +6,15 @@ PROJECT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 cd "$PROJECT_DIR"
 
 WORKERS=4
-LLM_PRESET="claude"    # claude | chatgpt
+LLM_PRESET="claude"    # claude | chatgpt | anthropic | openai | openrouter | gemini | google
+MODEL_NAME=""          # Optional override (default depends on preset)
+THINKING_LEVEL="high"  # low | med | medium | high | xhigh | max
+MAX_COST_USD=""        # Optional per-object max cost in USD
 SKIP_DESIGN_BOARD=0    # 1: skip, 0: do not skip (default: 0)
 SESSION="artisan_multi"
 BASE_LOGS_DIR="logs"
 DATASETS=("ArtVIP" "Stability" "ABO-Mass" "LightWheel")
+CUSTOM_CASES=()
 
 # ---- Help Message ----
 usage() {
@@ -19,13 +23,18 @@ Usage: $(basename "$0") [OPTIONS]
 
 Options:
   -w, --workers <NUM>            Number of parallel workers (default: 4)
-  -p, --provider <TYPE>          LLM preset: 'claude' (default) or 'chatgpt'
+  -p, --provider <TYPE>          Provider/preset: claude (default), chatgpt, anthropic, openai, openrouter, gemini, google
       --claude                   Shortcut for --provider claude (claude-opus-5-5)
       --chatgpt                  Shortcut for --provider chatgpt (gpt-6.1-sol)
+  -m, --model <NAME>             Override model name (e.g. claude-opus-5-5, gpt-6.1-sol)
+  -t, --thinking <LEVEL>         Thinking level: low, med, medium, high (default), xhigh, max
+      --max-cost-usd <USD>       Optional per-object cost limit in USD (e.g. 4.0)
       --skip-design-board        Skip design board image generation
       --no-skip-design-board     Do not skip design board (default: enabled)
   -l, --logs-dir <DIR>           Base directory to save worker logs (default: logs)
-  -d, --dataset <NAME...>        Specify datasets to run (default: ArtVIP Stability ABO-Mass LightWheel)
+  -d, --dataset <NAME...>        Specify datasets to run (e.g. Function_Added; default: ArtVIP Stability ABO-Mass LightWheel)
+  -c, --case <NAME...>           Specify case names to run (default: --all)
+      --all                      Run all cases in the dataset (default)
   -s, --session <NAME>           tmux session name (default: artisan_multi)
   -h, --help                     Show this help message and exit
 
@@ -46,9 +55,13 @@ while [[ $# -gt 0 ]]; do
       ;;
     -p|--provider)
       case "$(echo "$2" | tr '[:upper:]' '[:lower:]')" in
-        claude|anthropic) LLM_PRESET="claude" ;;
-        chatgpt|openai)   LLM_PRESET="chatgpt" ;;
-        *) echo "Error: Unknown LLM preset '$2'. Choose 'claude' or 'chatgpt'." >&2; exit 1 ;;
+        claude|anthropic|chatgpt|openai|openrouter|gemini|google)
+          LLM_PRESET="$(echo "$2" | tr '[:upper:]' '[:lower:]')"
+          ;;
+        *)
+          echo "Error: Unknown provider '$2'. Choose: claude, chatgpt, anthropic, openai, openrouter, gemini, google." >&2
+          exit 1
+          ;;
       esac
       shift 2
       ;;
@@ -59,6 +72,21 @@ while [[ $# -gt 0 ]]; do
     --chatgpt)
       LLM_PRESET="chatgpt"
       shift
+      ;;
+    -m|--model)
+      MODEL_NAME="$2"
+      shift 2
+      ;;
+    -t|--thinking|--thinking-level)
+      case "$(echo "$2" | tr '[:upper:]' '[:lower:]')" in
+        low|med|medium|high|xhigh|max) THINKING_LEVEL="$(echo "$2" | tr '[:upper:]' '[:lower:]')" ;;
+        *) echo "Error: Unknown thinking level '$2'. Choose from: low, med, medium, high, xhigh, max." >&2; exit 1 ;;
+      esac
+      shift 2
+      ;;
+    --max-cost-usd|--max-cost)
+      MAX_COST_USD="$2"
+      shift 2
       ;;
     --skip-design-board)
       SKIP_DESIGN_BOARD=1
@@ -83,6 +111,17 @@ while [[ $# -gt 0 ]]; do
         shift
       done
       ;;
+    -c|--case)
+      shift
+      while [[ $# -gt 0 && ! "$1" =~ ^- ]]; do
+        CUSTOM_CASES+=("$1")
+        shift
+      done
+      ;;
+    --all)
+      CUSTOM_CASES=()
+      shift
+      ;;
     -h|--help)
       usage
       ;;
@@ -98,10 +137,34 @@ if [[ ${#CUSTOM_DATASETS[@]} -gt 0 ]]; then
 fi
 
 # ---- Model Args Setup ----
-if [[ "$LLM_PRESET" == "claude" ]]; then
-  MODEL_ARGS="--provider anthropic --model claude-opus-5-5 --thinking high"
+case "$LLM_PRESET" in
+  claude|anthropic)
+    PROVIDER="anthropic"
+    EFFECTIVE_MODEL="${MODEL_NAME:-claude-opus-5-5}"
+    ;;
+  chatgpt|openai)
+    PROVIDER="openai"
+    EFFECTIVE_MODEL="${MODEL_NAME:-gpt-6.1-sol}"
+    ;;
+  *)
+    PROVIDER="$LLM_PRESET"
+    EFFECTIVE_MODEL="$MODEL_NAME"
+    ;;
+esac
+
+MODEL_ARGS="--provider $PROVIDER"
+if [[ -n "$EFFECTIVE_MODEL" ]]; then
+  MODEL_ARGS+=" --model $EFFECTIVE_MODEL"
+fi
+MODEL_ARGS+=" --thinking $THINKING_LEVEL"
+if [[ -n "$MAX_COST_USD" ]]; then
+  MODEL_ARGS+=" --max-cost-usd $MAX_COST_USD"
+fi
+
+if [[ ${#CUSTOM_CASES[@]} -gt 0 ]]; then
+  TARGET_ARGS="--case ${CUSTOM_CASES[*]}"
 else
-  MODEL_ARGS="--provider openai --model gpt-6.1-sol --thinking high"
+  TARGET_ARGS="--all"
 fi
 
 ENV_PREFIX="ARTISAN_RENDER_DEVICE=cpu"
@@ -120,9 +183,12 @@ echo "=================================================="
 echo " tmux Session      : $SESSION"
 echo " Workers           : $WORKERS"
 echo " LLM Preset        : $LLM_PRESET ($MODEL_ARGS)"
+echo " Thinking Level    : $THINKING_LEVEL"
+echo " Max Cost (USD)    : ${MAX_COST_USD:-unlimited}"
 echo " Skip Design Board : $([[ $SKIP_DESIGN_BOARD -eq 1 ]] && echo 'YES' || echo 'NO')"
 echo " Base Logs Dir     : $BASE_LOGS_DIR"
 echo " Datasets          : ${DATASETS[*]}"
+echo " Target Cases      : $TARGET_ARGS"
 for d in "${DATASETS[@]}"; do
   echo "   - $d logs -> $BASE_LOGS_DIR/$d/"
 done
@@ -143,7 +209,7 @@ for i in $(seq "$WORKERS"); do
   WORKER_CMD=""
   for d in "${DATASETS[@]}"; do
     d_log="$BASE_LOGS_DIR/$d/gen_${SESSION}_w$i.log"
-    WORKER_CMD+="{ $ENV_PREFIX .artisan/venv/bin/python benchmark/run.py --dataset $d $MODEL_ARGS --all; } 2>&1 | tee -a \"$d_log\"; "
+    WORKER_CMD+="{ $ENV_PREFIX .artisan/venv/bin/python benchmark/run.py --dataset $d $MODEL_ARGS $TARGET_ARGS; } 2>&1 | tee -a \"$d_log\"; "
   done
   tmux new-window -t "$SESSION" -n "w$i" "$WORKER_CMD exec bash"
   sleep 5   # Stagger start-up so workers do not race for the same first case lock

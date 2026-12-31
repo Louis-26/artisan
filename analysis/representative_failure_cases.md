@@ -33,7 +33,7 @@ Failure case summary across all four datasets
 
 ## ABO-Mass
 - object name: window air conditioner
-- subset name: `42`
+- subset name: `B07Y2B738L`
 - run_id: `pl_bench_6f6e59f51d364a0b9fd6725078ca`
 - cost: 5.078$
 - time: 33 min 49 s

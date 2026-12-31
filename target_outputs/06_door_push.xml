@@ -1,0 +1,80 @@
+<mujoco model="door_push">
+  <!--
+    6. Motion plausibility under an external force: a hinged door pushed at its handle.
+
+    Door: 20 kg, 0.90 m wide, 2.00 m tall, hinged on the left edge.
+    Hinge damping 6 N*m*s/rad, no friction. Rotational inertia about the hinge = m*w^2/3 = 5.4 kg*m^2.
+    The push_force control pushes perpendicular to the door at the handle, 0.80 m from the hinge.
+
+    Try it: set push_force to 10 for about 1 s, then back to 0.
+    The door reaches about 30 deg at 1 s (51 deg/s), keeps swinging after release,
+    and settles near 76 deg as the hinge damping slows it (22.4 deg and 46.3 deg/s at t = 0.84 s).
+    These follow I*theta'' + c*theta' = F*r exactly; run_six_object_tests.py checks them.
+    You can also Ctrl + right-drag the door with the mouse.
+  -->
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.001" integrator="implicitfast"/>
+
+  <visual>
+    <headlight ambient="0.42 0.42 0.42" diffuse="0.5 0.5 0.5" specular="0.08 0.08 0.08"/>
+    <global offwidth="1280" offheight="960" azimuth="112" elevation="-10"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <statistic center="0.45 0.2 1.0" extent="2.4"/>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.97 0.96 0.93" rgb2="0.92 0.91 0.87" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.95 0.94 0.90" rgb2="0.92 0.91 0.87" width="512" height="512"/>
+    <material name="floor" texture="grid" texrepeat="16 16" reflectance="0.02"/>
+    <material name="teal" rgba="0.09 0.40 0.36 1"/>
+    <material name="teal_mid" rgba="0.17 0.50 0.45 1"/>
+    <material name="frame" rgba="0.66 0.63 0.56 1"/>
+    <material name="frame_dark" rgba="0.52 0.49 0.43 1"/>
+    <material name="brass" rgba="0.80 0.64 0.34 1"/>
+    <material name="orange" rgba="0.93 0.42 0.24 1"/>
+  </asset>
+
+  <default>
+    <geom contype="0" conaffinity="0"/>
+  </default>
+
+  <worldbody>
+    <light name="key" pos="-1.5 -2.0 3.0" dir="0.45 0.6 -0.65" diffuse="0.55 0.55 0.55" castshadow="true"/>
+    <light name="fill" pos="2.5 -1.0 2.0" dir="-0.7 0.3 -0.5" diffuse="0.2 0.2 0.2" castshadow="false"/>
+    <geom name="floor" type="plane" size="4 4 0.05" material="floor"/>
+
+    <!-- Fixed frame (visual only). -->
+    <body name="frame">
+      <geom name="jamb_left" type="box" size="0.03 0.06 1.045" pos="-0.035 0 1.045" material="frame"/>
+      <geom name="jamb_right" type="box" size="0.03 0.06 1.045" pos="0.935 0 1.045" material="frame"/>
+      <geom name="header" type="box" size="0.5 0.06 0.035" pos="0.45 0 2.055" material="frame"/>
+      <geom name="threshold" type="box" size="0.5 0.06 0.004" pos="0.45 0 0.004" material="frame_dark"/>
+    </body>
+
+    <!-- Door: hinge axis is the left edge (x = 0). Positive angle swings the free edge away from the viewer (+y). -->
+    <body name="door">
+      <joint name="hinge" type="hinge" axis="0 0 1" pos="0 0 0" range="0 1.6" damping="6"/>
+      <inertial pos="0.45 0 1.02" mass="20" diaginertia="6.669 8.017 1.3527"/>
+      <geom name="slab" type="box" size="0.45 0.02 1.0" pos="0.45 0 1.02" material="teal"/>
+      <geom name="panel_top" type="box" size="0.33 0.004 0.33" pos="0.45 -0.022 1.52" material="teal_mid"/>
+      <geom name="panel_bottom" type="box" size="0.33 0.004 0.38" pos="0.45 -0.022 0.52" material="teal_mid"/>
+      <geom name="hinge_1" type="cylinder" fromto="0 0 0.25  0 0 0.37" size="0.012" material="brass"/>
+      <geom name="hinge_2" type="cylinder" fromto="0 0 1.65  0 0 1.77" size="0.012" material="brass"/>
+      <geom name="handle_rose" type="cylinder" fromto="0.80 -0.020 1.0  0.80 -0.030 1.0" size="0.025" material="brass"/>
+      <geom name="handle_lever" type="capsule" fromto="0.80 -0.050 1.0  0.69 -0.050 1.0" size="0.009" material="brass"/>
+      <geom name="handle_stem" type="capsule" fromto="0.80 -0.030 1.0  0.80 -0.050 1.0" size="0.008" material="brass"/>
+      <site name="push_point" pos="0.80 -0.02 1.0" size="0.012" rgba="0.93 0.42 0.24 1"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Force (N) along the door's normal at the handle, 0.80 m from the hinge. -->
+    <motor name="push_force" site="push_point" gear="0 1 0 0 0 0" ctrlrange="0 20"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="door_angle" joint="hinge"/>
+    <jointvel name="door_speed" joint="hinge"/>
+  </sensor>
+</mujoco>

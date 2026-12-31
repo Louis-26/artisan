@@ -1,0 +1,149 @@
+<mujoco model="suitcase_handle">
+  <!--
+    2. Part lock controlled by a constant-time button: telescoping suitcase handle.
+       The handle is free only while the button is pressed in.
+
+    LOCKED:  a spring-loaded pin at the bottom of the right handle tube sits in a notch of a toothed
+             rack inside the case, so pulling the grip alone cannot extend the handle.
+    HOLD:    press the orange button on the front of the grip. It stays pressed in until you pull it
+             back out. A rod inside the tube carries a flat wedge at its bottom; the wedge pulls the
+             pin out of the notch sideways, and the handle slides.
+    RELEASE: pull the button back out between notches. The pin presses against the rack, and as you
+             keep moving the handle, the pin drops into the next notch (17 cm or 34 cm) and stops it.
+    RESET:   press the button again, push the handle down, then pull the button out to lock it.
+
+    The button and everything it drives move only sideways (the button and wedge along y, the pin
+    along x). Pulling, pushing or jerking the handle up and down therefore cannot move them: only
+    the button can unlock the handle.
+    The button has no return spring: friction holds it wherever it is left, pressed in or pulled out.
+    The handle is also held by friction (10 N, more than its weight), so it stays where you leave it.
+    The only spring is the pin spring, which makes the pin drop into the next notch by itself;
+    dragging the pin in the Joints panel will not stick. The lock is pure contact; there is no script.
+
+    Mouse: double-click a part, then Ctrl + right-drag.
+      - Press the button in: drag the orange button toward the back of the grip
+        (in the default view, drag it to the right). Pull it out: drag it toward you (to the left).
+      - Move the handle: drag the grip up or down.
+    Controls panel (default 0): push_button (N; + presses the button in, - pulls it out, e.g. 10,
+    then back to 0), lift_handle (N; + pulls the handle up, e.g. 30; - pushes it down, e.g. -20).
+  -->
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.0001" integrator="implicitfast"/>
+
+  <visual>
+    <headlight ambient="0.42 0.42 0.42" diffuse="0.5 0.5 0.5" specular="0.08 0.08 0.08"/>
+    <global offwidth="1280" offheight="960" azimuth="118" elevation="-14"/>
+    <map stiffness="1500" stiffnessrot="3000"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <statistic center="0 0 0.45" extent="1.1"/>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.97 0.96 0.93" rgb2="0.92 0.91 0.87" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.95 0.94 0.90" rgb2="0.92 0.91 0.87" width="512" height="512"/>
+    <material name="floor" texture="grid" texrepeat="12 12" reflectance="0.02"/>
+    <material name="teal" rgba="0.05 0.40 0.36 1"/>
+    <material name="teal_light" rgba="0.28 0.58 0.51 1"/>
+    <material name="teal_dark" rgba="0.03 0.27 0.24 1"/>
+    <material name="slate" rgba="0.15 0.19 0.22 1"/>
+    <material name="steel" rgba="0.60 0.64 0.63 1"/>
+    <material name="orange" rgba="0.93 0.42 0.24 1"/>
+    <material name="rack" rgba="0.75 0.62 0.30 1"/>
+
+    <!-- Flat wedge at the bottom of the button rod. Its diagonal face (x - y = 0.0435) pushes the pin's
+         tab inward (-x) as the button moves in (+y): 10 mm of button travel pulls the pin 9.5 mm,
+         clear of the rack teeth. Everything here moves sideways only. -->
+    <mesh name="rod_wedge"
+          vertex="0.1245 0.081 0.243   0.1085 0.065 0.243   0.130 0.065 0.243   0.130 0.081 0.243
+                  0.1245 0.081 0.257   0.1085 0.065 0.257   0.130 0.065 0.257   0.130 0.081 0.257"/>
+  </asset>
+
+  <default>
+    <geom contype="0" conaffinity="0" friction="0.3 0.005 0.0001" solref="0.002 1" solimp="0.95 0.99 0.0005"/>
+    <default class="latch">
+      <geom contype="2" conaffinity="2" friction="0.15 0.005 0.0001" solref="0.0002 1" solimp="0.99 0.9999 0.001"/>
+    </default>
+    <default class="cam">
+      <geom contype="4" conaffinity="4" friction="0.05 0.005 0.0001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="key" pos="-1.2 -1.6 2.2" dir="0.45 0.6 -0.65" diffuse="0.55 0.55 0.55" castshadow="true"/>
+    <light name="fill" pos="1.6 -0.8 1.4" dir="-0.7 0.35 -0.55" diffuse="0.2 0.2 0.2" castshadow="false"/>
+    <geom name="floor" type="plane" size="3 3 0.05" material="floor"/>
+
+    <!-- Fixed case (visual), plus the toothed rack inside it (the only fixed part that collides). -->
+    <body name="case">
+      <geom name="shell" type="box" size="0.18 0.11 0.27" pos="0 0 0.33" material="teal"/>
+      <geom name="shell_top" type="box" size="0.175 0.105 0.004" pos="0 0 0.601" material="teal_dark"/>
+      <geom name="rib_1" type="box" size="0.008 0.004 0.22" pos="-0.12 -0.112 0.33" material="teal_light"/>
+      <geom name="rib_2" type="box" size="0.008 0.004 0.22" pos="-0.072 -0.112 0.33" material="teal_light"/>
+      <geom name="rib_3" type="box" size="0.008 0.004 0.22" pos="-0.024 -0.112 0.33" material="teal_light"/>
+      <geom name="rib_4" type="box" size="0.008 0.004 0.22" pos="0.024 -0.112 0.33" material="teal_light"/>
+      <geom name="rib_5" type="box" size="0.008 0.004 0.22" pos="0.072 -0.112 0.33" material="teal_light"/>
+      <geom name="rib_6" type="box" size="0.008 0.004 0.22" pos="0.12 -0.112 0.33" material="teal_light"/>
+      <geom name="corner_1" type="box" size="0.03 0.03 0.012" pos="-0.155 -0.085 0.066" material="teal_dark"/>
+      <geom name="corner_2" type="box" size="0.03 0.03 0.012" pos="0.155 -0.085 0.066" material="teal_dark"/>
+      <geom name="wheel_1" type="cylinder" fromto="-0.165 -0.07 0.028  -0.135 -0.07 0.028" size="0.028" material="slate"/>
+      <geom name="wheel_2" type="cylinder" fromto="0.135 -0.07 0.028  0.165 -0.07 0.028" size="0.028" material="slate"/>
+      <geom name="wheel_3" type="cylinder" fromto="-0.165 0.07 0.028  -0.135 0.07 0.028" size="0.028" material="slate"/>
+      <geom name="wheel_4" type="cylinder" fromto="0.135 0.07 0.028  0.165 0.07 0.028" size="0.028" material="slate"/>
+      <geom name="sleeve_left" type="cylinder" fromto="-0.11 0.08 0.598  -0.11 0.08 0.608" size="0.017" material="slate"/>
+      <geom name="sleeve_right" type="cylinder" fromto="0.11 0.08 0.598  0.11 0.08 0.608" size="0.017" material="slate"/>
+      <!-- Rack: teeth with notches at 24, 41 and 58 cm (handle at 0, 17 and 34 cm). -->
+      <geom name="tooth_1" class="latch" type="box" size="0.007 0.01 0.0165" pos="0.140 0.08 0.2165" material="rack"/>
+      <geom name="tooth_2" class="latch" type="box" size="0.007 0.01 0.078" pos="0.140 0.08 0.325" material="rack"/>
+      <geom name="tooth_3" class="latch" type="box" size="0.007 0.01 0.078" pos="0.140 0.08 0.495" material="rack"/>
+      <geom name="tooth_4" class="latch" type="box" size="0.007 0.01 0.0065" pos="0.140 0.08 0.5935" material="rack"/>
+    </body>
+
+    <!-- Handle: two tubes and the grip. Slides up and down; friction (10 N, more than its weight)
+         holds it wherever it is left. -->
+    <body name="handle">
+      <joint name="handle_slide" type="slide" axis="0 0 1" range="0 0.34" damping="10" frictionloss="10" solreffriction="0.002 1" solimpfriction="0.9999 0.9999 0.001" solreflimit="0.0002 1" solimplimit="0.99 0.9999 0.001"/>
+      <inertial pos="0 0.08 0.45" mass="0.6" diaginertia="0.02 0.02 0.005"/>
+      <geom name="tube_left" type="capsule" fromto="-0.11 0.08 0.22  -0.11 0.08 0.615" size="0.011" material="steel"/>
+      <geom name="tube_right" type="capsule" fromto="0.11 0.08 0.22  0.11 0.08 0.615" size="0.011" material="steel"/>
+      <geom name="grip" type="box" size="0.145 0.02 0.014" pos="0 0.08 0.625" material="slate"/>
+      <geom name="grip_cap_left" type="box" size="0.018 0.022 0.016" pos="-0.13 0.08 0.625" material="slate"/>
+      <geom name="grip_cap_right" type="box" size="0.018 0.022 0.016" pos="0.13 0.08 0.625" material="slate"/>
+      <site name="grip_site" pos="0 0.08 0.625" size="0.006"/>
+
+      <!-- Button with its rod and wedge: pressing it moves the whole part in (+y). No spring: friction
+           holds it wherever it is left, so it stays pressed in until pulled back out. -->
+      <body name="button" gravcomp="1">
+        <joint name="button_press" type="slide" axis="0 1 0" range="0 0.010" damping="1" armature="0.005" frictionloss="4" solreffriction="0.002 1" solimpfriction="0.9999 0.9999 0.001" solreflimit="0.0002 1" solimplimit="0.99 0.9999 0.001"/>
+        <inertial pos="0.07 0.072 0.45" mass="0.3" diaginertia="6e-4 6e-4 6e-5"/>
+        <geom name="button_cap" type="box" size="0.022 0.0055 0.0085" pos="0 0.0545 0.625" material="orange"/>
+        <geom name="button_stem" type="capsule" fromto="0 0.058 0.625  0 0.072 0.625" size="0.002" material="slate"/>
+        <geom name="rod_link" type="capsule" fromto="0 0.072 0.625  0.11 0.072 0.625" size="0.002" material="slate"/>
+        <geom name="rod_down" type="capsule" fromto="0.11 0.072 0.625  0.11 0.072 0.259" size="0.002" material="slate"/>
+        <geom name="rod_foot" type="box" size="0.0085 0.003 0.0015" pos="0.1165 0.069 0.2585" material="slate"/>
+        <geom name="wedge" class="cam" type="mesh" mesh="rod_wedge" material="slate"/>
+      </body>
+
+      <!-- Locking pin (flat-ended): its spring pushes it out (+x) into the rack's notches. -->
+      <body name="pin">
+        <joint name="pin_slide" type="slide" axis="1 0 0" range="-0.011 0" stiffness="200" springref="0.004" damping="0.5" armature="0.001" solreflimit="0.0002 1" solimplimit="0.99 0.9999 0.001"/>
+        <inertial pos="0.125 0.08 0.24" mass="0.01" diaginertia="1e-6 1e-6 1e-6"/>
+        <geom name="pin_rod" class="latch" type="box" size="0.012 0.003 0.004" pos="0.127 0.08 0.24" material="orange"/>
+        <geom name="pin_tab" class="cam" type="box" size="0.002 0.003 0.005" pos="0.118 0.08 0.249" material="orange"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Force (N) on the button: + presses it in, - pulls it out. -->
+    <motor name="push_button" joint="button_press" ctrlrange="-15 15"/>
+    <!-- Force (N) on the handle; positive pulls it up. -->
+    <motor name="lift_handle" joint="handle_slide" ctrlrange="-20 40"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="handle_height" joint="handle_slide"/>
+    <jointpos name="button_travel" joint="button_press"/>
+    <jointpos name="pin_position" joint="pin_slide"/>
+  </sensor>
+</mujoco>

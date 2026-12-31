@@ -1,0 +1,131 @@
+<mujoco model="oven_rack_contact_limited">
+  <!--
+    4. Part motion eligibility depending on another part: contact-limited oven rack.
+
+    PARTLY OPEN: the oven starts with the door held at a shallow angle (20 deg).
+    PULL:        pull the rack forward; its orange front edge runs into the door glass.
+    CONTACT:     the door stops the rack at the contact point (a few cm of travel).
+    LOWER DOOR:  lower the door to horizontal; it no longer blocks the rack's path.
+    PULL AGAIN:  the same pull now brings the rack all the way out (24 cm).
+    RESET:       slide the rack back in, then raise the door.
+
+    The limit comes only from contact between the rack's front edge and the door; there is no script.
+    The door is counterbalanced (gravity compensated, like a real oven door's springs) and has
+    hinge friction, so it stays at whatever angle you leave it.
+
+    Mouse: double-click a part, then Ctrl + right-drag.
+      - Drag the rack (its orange front edge, or a wire you can see) toward you.
+      - Drag the door handle down to lower the door, or up to close it.
+    Controls panel (default 0): pull_rack (N; + pulls out, e.g. 10; - pushes in),
+    door_torque (N*m; + lowers, - raises; the hinge friction is 8 N*m, so use about 12).
+  -->
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.001" integrator="implicitfast"/>
+
+  <visual>
+    <headlight ambient="0.42 0.42 0.42" diffuse="0.5 0.5 0.5" specular="0.08 0.08 0.08"/>
+    <global offwidth="1280" offheight="960" azimuth="115" elevation="-24"/>
+    <map stiffness="300" stiffnessrot="1500"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <statistic center="0 0.05 0.16" extent="0.8"/>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.97 0.96 0.93" rgb2="0.92 0.91 0.87" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.95 0.94 0.90" rgb2="0.92 0.91 0.87" width="512" height="512"/>
+    <material name="floor" texture="grid" texrepeat="12 12" reflectance="0.02"/>
+    <material name="slate" rgba="0.17 0.22 0.25 1"/>
+    <material name="slate_light" rgba="0.24 0.30 0.33 1"/>
+    <material name="cavity" rgba="0.10 0.12 0.13 1"/>
+    <material name="teal" rgba="0.18 0.50 0.45 1"/>
+    <material name="glass" rgba="0.62 0.74 0.76 0.28"/>
+    <material name="steel" rgba="0.72 0.75 0.74 1"/>
+    <material name="orange" rgba="0.93 0.42 0.24 1"/>
+    <material name="white" rgba="0.95 0.95 0.93 1"/>
+    <material name="display" rgba="0.05 0.07 0.08 1"/>
+  </asset>
+
+  <default>
+    <joint solreflimit="0.002 1"/>
+    <geom contype="0" conaffinity="0" friction="0.3 0.005 0.0001" solref="0.004 1" solimp="0.95 0.99 0.001"/>
+    <default class="block">
+      <geom contype="1" conaffinity="1" friction="0.2 0.005 0.0001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="key" pos="-1.0 -1.4 1.8" dir="0.45 0.6 -0.65" diffuse="0.55 0.55 0.55" castshadow="true"/>
+    <light name="fill" pos="1.4 -0.7 1.2" dir="-0.7 0.35 -0.55" diffuse="0.2 0.2 0.2" castshadow="false"/>
+    <geom name="floor" type="plane" size="3 3 0.05" material="floor"/>
+
+    <!-- Fixed oven body (visual only). Cavity on the left, control panel on the right, front faces -y. -->
+    <body name="oven">
+      <geom name="foot_1" type="box" size="0.02 0.02 0.015" pos="-0.22 0.03 0.015" material="slate"/>
+      <geom name="foot_2" type="box" size="0.02 0.02 0.015" pos="0.22 0.03 0.015" material="slate"/>
+      <geom name="foot_3" type="box" size="0.02 0.02 0.015" pos="-0.22 0.31 0.015" material="slate"/>
+      <geom name="foot_4" type="box" size="0.02 0.02 0.015" pos="0.22 0.31 0.015" material="slate"/>
+      <geom name="bottom" type="box" size="0.25 0.17 0.01" pos="0 0.17 0.04" material="slate"/>
+      <geom name="top" type="box" size="0.255 0.175 0.012" pos="0 0.17 0.302" material="slate_light"/>
+      <geom name="side_left" type="box" size="0.01 0.17 0.135" pos="-0.24 0.17 0.165" material="slate"/>
+      <geom name="side_right" type="box" size="0.01 0.17 0.135" pos="0.24 0.17 0.165" material="slate"/>
+      <geom name="back" type="box" size="0.25 0.01 0.135" pos="0 0.33 0.165" material="slate"/>
+      <geom name="cavity_back" type="box" size="0.17 0.004 0.115" pos="-0.045 0.315 0.165" material="cavity"/>
+      <geom name="cavity_floor" type="box" size="0.17 0.15 0.003" pos="-0.045 0.17 0.053" material="cavity"/>
+      <geom name="divider" type="box" size="0.01 0.17 0.135" pos="0.135 0.17 0.165" material="slate"/>
+      <geom name="rail_left" type="box" size="0.006 0.14 0.003" pos="-0.208 0.17 0.144" material="steel"/>
+      <geom name="rail_right" type="box" size="0.006 0.14 0.003" pos="0.118 0.17 0.144" material="steel"/>
+      <geom name="panel" type="box" size="0.05 0.006 0.125" pos="0.19 -0.006 0.165" material="teal"/>
+      <geom name="display" type="box" size="0.03 0.002 0.012" pos="0.19 -0.013 0.258" material="display"/>
+      <geom name="knob_1" type="cylinder" fromto="0.19 -0.012 0.215  0.19 -0.030 0.215" size="0.018" material="slate"/>
+      <geom name="knob_2" type="cylinder" fromto="0.19 -0.012 0.155  0.19 -0.030 0.155" size="0.018" material="slate"/>
+      <geom name="knob_3" type="cylinder" fromto="0.19 -0.012 0.095  0.19 -0.030 0.095" size="0.018" material="slate"/>
+      <geom name="knob_1_mark" type="box" size="0.002 0.001 0.008" pos="0.19 -0.031 0.222" material="white"/>
+      <geom name="knob_2_mark" type="box" size="0.002 0.001 0.008" pos="0.19 -0.031 0.162" material="white"/>
+      <geom name="knob_3_mark" type="box" size="0.002 0.001 0.008" pos="0.19 -0.031 0.102" material="white"/>
+    </body>
+
+    <!-- Rack: slides out toward the viewer (-y). Only its front edge and side rails touch the door. -->
+    <body name="rack">
+      <joint name="rack_slide" type="slide" axis="0 -1 0" range="0 0.24" damping="2" frictionloss="0.2"/>
+      <inertial pos="-0.05 0.17 0.15" mass="0.6" diaginertia="0.005 0.005 0.009"/>
+      <geom name="rack_front" class="block" type="capsule" fromto="-0.205 0.03 0.15  0.105 0.03 0.15" size="0.005" material="orange"/>
+      <geom name="rack_side_left" class="block" type="capsule" fromto="-0.205 0.03 0.15  -0.205 0.30 0.15" size="0.004" material="steel"/>
+      <geom name="rack_side_right" class="block" type="capsule" fromto="0.105 0.03 0.15  0.105 0.30 0.15" size="0.004" material="steel"/>
+      <geom name="rack_back" type="capsule" fromto="-0.205 0.30 0.15  0.105 0.30 0.15" size="0.004" material="steel"/>
+      <geom name="wire_1" type="capsule" fromto="-0.205 0.065 0.152  0.105 0.065 0.152" size="0.0022" material="steel"/>
+      <geom name="wire_2" type="capsule" fromto="-0.205 0.10 0.152  0.105 0.10 0.152" size="0.0022" material="steel"/>
+      <geom name="wire_3" type="capsule" fromto="-0.205 0.135 0.152  0.105 0.135 0.152" size="0.0022" material="steel"/>
+      <geom name="wire_4" type="capsule" fromto="-0.205 0.17 0.152  0.105 0.17 0.152" size="0.0022" material="steel"/>
+      <geom name="wire_5" type="capsule" fromto="-0.205 0.205 0.152  0.105 0.205 0.152" size="0.0022" material="steel"/>
+      <geom name="wire_6" type="capsule" fromto="-0.205 0.24 0.152  0.105 0.24 0.152" size="0.0022" material="steel"/>
+      <geom name="wire_7" type="capsule" fromto="-0.205 0.275 0.152  0.105 0.275 0.152" size="0.0022" material="steel"/>
+    </body>
+
+    <!-- Door: hinged at the bottom front of the cavity. Defined at its starting angle (20 deg, ref = 0.35);
+         joint value 0 = closed (vertical), 1.5708 = fully lowered (horizontal). -->
+    <body name="door" pos="-0.045 -0.016 0.055" euler="0.35 0 0" gravcomp="1">
+      <joint name="door_hinge" type="hinge" axis="1 0 0" pos="0 0 0" ref="0.35" range="0 1.5708" damping="0.5" frictionloss="8" solreffriction="0.002 1" solimpfriction="0.9999 0.9999 0.001"/>
+      <inertial pos="0 0 0.115" mass="2" diaginertia="0.012 0.02 0.009"/>
+      <!-- The frame bars and the glass pane are the door's collision shapes (none of them overlap). -->
+      <geom name="frame_left" class="block" type="box" size="0.021 0.012 0.115" pos="-0.144 0 0.115" material="slate"/>
+      <geom name="frame_right" class="block" type="box" size="0.021 0.012 0.115" pos="0.144 0 0.115" material="slate"/>
+      <geom name="frame_top" class="block" type="box" size="0.123 0.012 0.02" pos="0 0 0.21" material="slate"/>
+      <geom name="frame_bottom" class="block" type="box" size="0.123 0.012 0.016" pos="0 0 0.016" material="slate"/>
+      <geom name="door_glass" class="block" type="box" size="0.123 0.008 0.079" pos="0 0 0.111" material="glass"/>
+      <geom name="handle_bar" type="capsule" fromto="-0.13 -0.038 0.205  0.13 -0.038 0.205" size="0.008" material="steel"/>
+      <geom name="handle_post_l" type="box" size="0.006 0.011 0.006" pos="-0.11 -0.022 0.205" material="steel"/>
+      <geom name="handle_post_r" type="box" size="0.006 0.011 0.006" pos="0.11 -0.022 0.205" material="steel"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="pull_rack" joint="rack_slide" ctrlrange="-15 15"/>
+    <motor name="door_torque" joint="door_hinge" ctrlrange="-15 15"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="door_angle" joint="door_hinge"/>
+    <jointpos name="rack_travel" joint="rack_slide"/>
+  </sensor>
+</mujoco>

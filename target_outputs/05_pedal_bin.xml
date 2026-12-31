@@ -1,0 +1,114 @@
+<mujoco model="pedal_bin">
+  <!--
+    5. Conditional (mechanically coupled) motion: a pedal bin.
+
+    REST:    the pedal is up and the lid is closed.
+    PRESS:   pushing the orange pedal down tips its lever up under the bin; the lever pushes the
+             steel rod up the back of the bin, and the rod pushes the lid open from underneath.
+    HOLD:    the lid stays raised while the pedal is held down.
+    RELEASE: let go and gravity closes the lid, which pushes the rod and the pedal back.
+
+    The coupling is a chain of real contacts (pedal lever -> rod -> lid), not a joint equation
+    and not a script. There are no springs: gravity returns everything.
+
+    Mouse: double-click the orange pedal, then Ctrl + right-drag it down.
+    Controls panel: press_pedal pushes down on the pedal (N, default 0; e.g. 20); keep it up to hold the lid open.
+  -->
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.001" integrator="implicitfast"/>
+
+  <visual>
+    <headlight ambient="0.42 0.42 0.42" diffuse="0.5 0.5 0.5" specular="0.08 0.08 0.08"/>
+    <global offwidth="1280" offheight="960" azimuth="118" elevation="-14"/>
+    <map stiffness="3000" stiffnessrot="3000"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <statistic center="0 0 0.25" extent="0.8"/>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.97 0.96 0.93" rgb2="0.92 0.91 0.87" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.95 0.94 0.90" rgb2="0.92 0.91 0.87" width="512" height="512"/>
+    <material name="floor" texture="grid" texrepeat="12 12" reflectance="0.02"/>
+    <material name="teal" rgba="0.06 0.40 0.36 1"/>
+    <material name="teal_light" rgba="0.38 0.68 0.60 1"/>
+    <material name="teal_dark" rgba="0.03 0.25 0.23 1"/>
+    <material name="slate" rgba="0.15 0.19 0.22 1"/>
+    <material name="steel" rgba="0.62 0.66 0.65 1"/>
+    <material name="orange" rgba="0.93 0.42 0.24 1"/>
+  </asset>
+
+  <default>
+    <joint solreflimit="0.002 1"/>
+    <geom contype="0" conaffinity="0" friction="0.3 0.005 0.0001" solref="0.004 1" solimp="0.95 0.99 0.001"/>
+    <default class="rod_top">
+      <geom contype="2" conaffinity="2" friction="0.1 0.005 0.0001"/>
+    </default>
+    <default class="rod_bottom">
+      <geom contype="4" conaffinity="4" friction="0.1 0.005 0.0001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="key" pos="-1.0 -1.4 1.8" dir="0.45 0.6 -0.65" diffuse="0.55 0.55 0.55" castshadow="true"/>
+    <light name="fill" pos="1.4 -0.7 1.2" dir="-0.7 0.35 -0.55" diffuse="0.2 0.2 0.2" castshadow="false"/>
+    <geom name="floor" type="plane" size="3 3 0.05" material="floor"/>
+
+    <!-- Fixed bin (visual only). -->
+    <body name="bin">
+      <geom name="bin_body" type="cylinder" size="0.12 0.18" pos="0 0 0.22" material="teal"/>
+      <geom name="base_ring" type="cylinder" size="0.123 0.011" pos="0 0 0.042" material="teal_dark"/>
+      <geom name="rim" type="cylinder" size="0.123 0.008" pos="0 0 0.393" material="slate"/>
+      <geom name="inside" type="cylinder" size="0.11 0.002" pos="0 0 0.399" material="teal_dark"/>
+      <geom name="foot_1" type="box" size="0.02 0.02 0.0155" pos="-0.07 0.07 0.0155" material="slate"/>
+      <geom name="foot_2" type="box" size="0.02 0.02 0.0155" pos="0.07 0.07 0.0155" material="slate"/>
+      <geom name="foot_3" type="box" size="0.02 0.02 0.0155" pos="-0.07 -0.07 0.0155" material="slate"/>
+      <geom name="foot_4" type="box" size="0.02 0.02 0.0155" pos="0.07 -0.07 0.0155" material="slate"/>
+      <geom name="hinge_bracket" type="box" size="0.07 0.025 0.006" pos="0.04 0.143 0.397" material="slate"/>
+      <geom name="rod_guide_top" type="box" size="0.012 0.012 0.005" pos="0.10 0.125 0.375" material="slate"/>
+      <geom name="rod_guide_low" type="box" size="0.012 0.012 0.005" pos="0.10 0.125 0.10" material="slate"/>
+      <geom name="pedal_bracket" type="box" size="0.03 0.012 0.012" pos="0 -0.098 0.04" material="slate"/>
+    </body>
+
+    <!-- Lid: hinged behind the bin; positive angle lifts the front. -->
+    <body name="lid" pos="0 0.165 0.405">
+      <joint name="lid_hinge" type="hinge" axis="-1 0 0" pos="0 0 0" range="0 1.35" damping="0.004"/>
+      <inertial pos="0 -0.165 0.009" mass="0.08" diaginertia="3.2e-4 3.2e-4 6.3e-4"/>
+      <geom name="lid_disc" type="cylinder" fromto="0 -0.165 0.002  0 -0.165 0.016" size="0.126" material="teal_light"/>
+      <geom name="lid_crown" type="ellipsoid" size="0.118 0.118 0.012" pos="0 -0.165 0.016" material="teal_light"/>
+      <geom name="lid_tab" type="box" size="0.07 0.022 0.004" pos="0.04 -0.022 0.006" material="slate"/>
+      <geom name="lid_pad" class="rod_top" type="box" size="0.012 0.04 0.003" pos="0.10 -0.065 0.0" material="slate"/>
+    </body>
+
+    <!-- Rod: slides up and down the back of the bin; gravity keeps it on the pedal lever. -->
+    <body name="rod">
+      <joint name="rod_slide" type="slide" axis="0 0 1" range="0 0.1" damping="0.3"/>
+      <inertial pos="0.10 0.125 0.22" mass="0.03" diaginertia="3e-4 3e-4 1e-6"/>
+      <geom name="rod_shaft" type="capsule" fromto="0.10 0.125 0.052  0.10 0.125 0.396" size="0.0045" material="steel"/>
+      <geom name="rod_top_tip" class="rod_top" type="sphere" size="0.005" pos="0.10 0.125 0.396" material="steel"/>
+      <geom name="rod_foot" class="rod_bottom" type="box" size="0.015 0.035 0.003" pos="0.10 0.115 0.049" material="steel"/>
+    </body>
+
+    <!-- Pedal: pivots near the front; the pad is in front, the lever runs back under the bin to the rod. -->
+    <body name="pedal" pos="0 -0.09 0.04">
+      <joint name="pedal_hinge" type="hinge" axis="1 0 0" pos="0 0 0" range="0 0.38" damping="0.05"/>
+      <inertial pos="0 0 0" mass="0.4" diaginertia="0.002 0.002 0.002"/>
+      <geom name="pedal_pad" type="box" size="0.05 0.03 0.006" pos="0 -0.065 0.004" material="orange"/>
+      <geom name="pedal_neck" type="box" size="0.012 0.02 0.004" pos="0 -0.03 0.002" material="slate"/>
+      <geom name="pedal_lever" type="capsule" fromto="0 -0.01 0  0.10 0.215 0" size="0.0045" material="slate"/>
+      <geom name="pedal_rear_tip" class="rod_bottom" type="sphere" size="0.006" pos="0.10 0.215 0" material="slate"/>
+      <site name="pad_site" pos="0 -0.07 0.01" size="0.006"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Downward force (N) on the pedal pad. -->
+    <motor name="press_pedal" site="pad_site" gear="0 0 -1 0 0 0" ctrlrange="0 25"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="pedal_angle" joint="pedal_hinge"/>
+    <jointpos name="rod_lift" joint="rod_slide"/>
+    <jointpos name="lid_angle" joint="lid_hinge"/>
+  </sensor>
+</mujoco>

@@ -1,0 +1,137 @@
+<mujoco model="flip_top_bottle">
+  <!--
+    1. Part lock controlled by a one-time button: press-to-release latch on a flip-top bottle.
+
+    LOCKED:   a tab on the front of the lid sits under a sliding bolt inside the latch housing.
+              Lifting the lid pushes the tab straight up into the bolt, but the bolt can only slide
+              sideways (toward or away from the bottle), so no force on the lid can move it:
+              the lid stays shut however hard you pull it.
+    PRESS:    a single press on the orange button tips the button lever, which pulls the bolt
+              out from over the tab; the lid's hinge spring flips the lid open.
+    RELEASED: let go of the button: the bolt slides back and pushes the button back out.
+              The lid stays open (it rests against its open stop).
+    RESET:    push the lid closed. The tab rides down the bolt's sloped top, pushes the bolt
+              aside, and the bolt snaps back over it: the latch is engaged again.
+
+    Two small springs are part of the mechanism itself: the lid's hinge spring (what makes it
+    flip open) and the bolt spring (what slides the bolt back over the tab and returns the button).
+    Because of them, the button springs back when let go, and dragging those joints in the Joints
+    panel will not stick. Everything else is geometry and contact; there is no script.
+    Only the lid tab and the bolt touch each other (contype 2), and the button lever and
+    the bolt's back tab (contype 4).
+
+    Mouse: double-click a part, then Ctrl + right-drag.
+      - Try to open the lid: drag the lid up (it will not open while latched).
+      - Press the button: drag the orange button into the bottle (in the default view, drag it
+        a few cm to the right).
+      - Close the lid: drag the lid over the top, then down onto the bottle.
+    Controls panel (default 0): press_button (N; set 4 for a moment, then back to 0),
+    push_lid (N*m; + closes the lid, e.g. 0.25, then back to 0).
+  -->
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.0001" integrator="implicitfast"/>
+
+  <visual>
+    <headlight ambient="0.42 0.42 0.42" diffuse="0.5 0.5 0.5" specular="0.08 0.08 0.08"/>
+    <global offwidth="1280" offheight="960" azimuth="110" elevation="-12"/>
+    <map stiffness="1000" stiffnessrot="1000"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <statistic center="0 0 0.13" extent="0.35"/>
+
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.97 0.96 0.93" rgb2="0.92 0.91 0.87" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.95 0.94 0.90" rgb2="0.92 0.91 0.87" width="512" height="512"/>
+    <material name="floor" texture="grid" texrepeat="20 20" reflectance="0.02"/>
+    <material name="teal_light" rgba="0.30 0.58 0.52 1"/>
+    <material name="teal" rgba="0.07 0.42 0.38 1"/>
+    <material name="teal_dark" rgba="0.03 0.26 0.24 1"/>
+    <material name="beige" rgba="0.87 0.81 0.68 1"/>
+    <material name="orange" rgba="0.93 0.42 0.24 1"/>
+    <material name="slate" rgba="0.14 0.18 0.20 1"/>
+    <material name="steel" rgba="0.60 0.64 0.63 1"/>
+    <material name="white" rgba="0.97 0.97 0.95 1"/>
+
+    <!-- Bolt (world frame at rest): flat underside 0.1 mm above the lid tab, 5 mm of overlap with it,
+         and a sloped top so a closing lid's tab pushes the bolt outward (-y). -->
+    <mesh name="bolt_shape"
+          vertex="-0.0055 -0.0560 0.2111   -0.0055 -0.0425 0.2111   -0.0055 -0.0425 0.2140   -0.0055 -0.0495 0.2180   -0.0055 -0.0560 0.2180
+                   0.0055 -0.0560 0.2111    0.0055 -0.0425 0.2111    0.0055 -0.0425 0.2140    0.0055 -0.0495 0.2180    0.0055 -0.0560 0.2180"/>
+  </asset>
+
+  <default>
+    <joint solreflimit="0.002 1" solimplimit="0.99 0.9999 0.001"/>
+    <geom contype="0" conaffinity="0" friction="0.3 0.005 0.0001" solref="0.002 1" solimp="0.95 0.99 0.0005"/>
+    <default class="latch">
+      <geom contype="2" conaffinity="2" friction="0.15 0.005 0.0001" solref="0.0002 1" solimp="0.99 0.9999 0.001"/>
+    </default>
+    <default class="cam">
+      <geom contype="4" conaffinity="4" friction="0.05 0.005 0.0001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="key" pos="-0.6 -0.8 1.0" dir="0.45 0.6 -0.65" diffuse="0.55 0.55 0.55" castshadow="true"/>
+    <light name="fill" pos="0.8 -0.4 0.7" dir="-0.7 0.35 -0.55" diffuse="0.2 0.2 0.2" castshadow="false"/>
+    <geom name="floor" type="plane" size="2 2 0.05" material="floor"/>
+
+    <!-- Fixed bottle (visual only). Front faces -y. The latch housing hides the bolt and the lever. -->
+    <body name="bottle">
+      <geom name="base_ring" type="cylinder" size="0.0405 0.005" pos="0 0 0.005" material="teal_dark"/>
+      <geom name="body" type="cylinder" size="0.040 0.085" pos="0 0 0.093" material="teal_light"/>
+      <geom name="grip_band" type="cylinder" size="0.0405 0.004" pos="0 0 0.02" material="teal"/>
+      <geom name="collar" type="cylinder" size="0.0415 0.015" pos="0 0 0.19" material="teal_dark"/>
+      <geom name="spout" type="cylinder" size="0.016 0.008" pos="0 0 0.213" material="beige"/>
+      <geom name="spout_rim" type="cylinder" size="0.026 0.002" pos="0 0 0.206" material="beige"/>
+      <geom name="hinge_block" type="box" size="0.01 0.004 0.004" pos="0 0.0425 0.203" material="teal_dark"/>
+      <geom name="housing_low" type="box" size="0.013 0.00775 0.0105" pos="0 -0.04775 0.1855" material="slate"/>
+      <geom name="housing_high" type="box" size="0.013 0.01035 0.01175" pos="0 -0.05265 0.20775" material="slate"/>
+    </body>
+
+    <!-- Lid: hinged at the back of the collar; positive angle flips the front up. Its hinge spring opens it. -->
+    <body name="lid" pos="0 0.0415 0.205">
+      <joint name="lid_hinge" type="hinge" axis="-1 0 0" pos="0 0 0" range="0 2.5" stiffness="0.02" springref="3.2" damping="0.0015" armature="0.0001"/>
+      <inertial pos="0 -0.0415 0.012" mass="0.04" diaginertia="2.2e-5 2.2e-5 3.5e-5"/>
+      <geom name="lid_shell" type="cylinder" fromto="0 -0.0415 0.0  0 -0.0415 0.022" size="0.042" material="teal"/>
+      <geom name="lid_dome" type="ellipsoid" size="0.040 0.040 0.009" pos="0 -0.0415 0.022" material="teal"/>
+      <!-- Front tab (world y -0.0475..-0.0415, z 0.205..0.211 when shut): the part the bolt holds down. -->
+      <geom name="lid_tab" class="latch" type="box" size="0.007 0.003 0.003" pos="0 -0.086 0.003" material="teal_dark"/>
+    </body>
+
+    <!-- Bolt: slides along y only, so the tab's upward push (along z) cannot move it.
+         Its spring pushes it in (+y) over the tab; pulled 6.5 mm out, it clears the tab by 1.5 mm. -->
+    <body name="bolt">
+      <joint name="bolt_slide" type="slide" axis="0 1 0" range="-0.0065 0" stiffness="100" springref="0.003" damping="0.3" armature="0.002"/>
+      <inertial pos="0 -0.049 0.213" mass="0.01" diaginertia="1e-7 1e-7 1e-7"/>
+      <geom name="bolt_block" class="latch" type="mesh" mesh="bolt_shape" material="steel"/>
+      <geom name="bolt_back_tab" class="cam" type="box" size="0.0045 0.001 0.00405" pos="0 -0.053 0.20705" material="steel"/>
+    </body>
+
+    <!-- Button lever: pivots inside the housing. Pressing the orange pad in (+y) swings the lever top
+         out (-y), and the lever top pulls the bolt out by its back tab. The bolt spring returns it. -->
+    <body name="rocker" pos="0 -0.051 0.190" gravcomp="1">
+      <joint name="rocker_pivot" type="hinge" axis="1 0 0" pos="0 0 0" range="0 0.4" damping="0.0003" armature="0.00002"/>
+      <inertial pos="0 -0.004 0" mass="0.02" diaginertia="1e-6 1e-6 1e-6"/>
+      <geom name="lever_top" class="cam" type="box" size="0.004 0.001 0.002" pos="0 0 0.018" material="slate"/>
+      <geom name="lever_arm" type="box" size="0.003 0.001 0.012" pos="0 0.0005 0.006" material="slate"/>
+      <geom name="pad_link" type="box" size="0.003 0.004 0.0015" pos="0 -0.004 -0.006" material="slate"/>
+      <geom name="button_pad" type="box" size="0.010 0.0025 0.007" pos="0 -0.0075 -0.008" material="orange"/>
+      <geom name="button_dot" type="cylinder" fromto="0 -0.010 -0.008  0 -0.0105 -0.008" size="0.0025" material="white"/>
+      <site name="button_site" pos="0 -0.010 -0.008" size="0.003"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Push (N) on the button, into the bottle. -->
+    <motor name="press_button" site="button_site" gear="0 1 0 0 0 0" ctrlrange="0 8"/>
+    <!-- Torque (N*m) on the lid hinge; positive pushes the lid closed. -->
+    <motor name="push_lid" joint="lid_hinge" gear="-1" ctrlrange="-0.1 0.3"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="lid_angle" joint="lid_hinge"/>
+    <jointpos name="bolt_position" joint="bolt_slide"/>
+    <jointpos name="button_angle" joint="rocker_pivot"/>
+  </sensor>
+</mujoco>
